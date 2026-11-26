@@ -26,6 +26,7 @@ manager to install apps.
 - Text search with highlighted results (Android 15 and newer)
 - Night mode
 - Select and copy text: long-press a word, drag the handles (Android 15+)
+- Password-protected PDFs (Android 15+); the password is never stored
 - Printing, through Android's own print dialog (printers or Save as PDF)
 - Go to page, by number or with a slider
 - Remembers exactly where you stopped in each file, however you open it next time
@@ -33,7 +34,7 @@ manager to install apps.
 - Shows up in "Open with" for PDFs in other apps
 - English and Greek interface
 
-Not supported: password-protected PDFs, annotations, form filling.
+Not supported: annotations, form filling.
 
 ## Requirements
 

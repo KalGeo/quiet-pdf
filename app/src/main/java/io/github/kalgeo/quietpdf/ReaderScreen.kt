@@ -252,7 +252,7 @@ fun ReaderScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { printPdf(context, reader.uri, doc.copy, reader.name) }) {
+                    IconButton(onClick = { printPdf(context, doc, reader.uri, reader.name) }) {
                         Icon(Icons.Outlined.Print, stringResource(R.string.print))
                     }
                     if (PdfDoc.canSearch) {

@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Home : Screen
     data object Loading : Screen
+    /** A protected PDF waits for its password; [wrong] after a password that did not open it. */
+    class Password(val uri: Uri, val name: String, val external: Boolean, val wrong: Boolean) : Screen
     class Reader(
         val doc: PdfDoc,
         val uri: Uri,
@@ -48,7 +50,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     private var loadJob: Job? = null
 
-    fun open(uri: Uri, external: Boolean = false) {
+    fun open(uri: Uri, external: Boolean = false, password: String? = null) {
         if ((screen as? Screen.Reader)?.uri == uri) return
         closeDocument()
         screen = Screen.Loading
@@ -61,11 +63,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: SecurityException) {
                 false
             }
+            val name = withContext(Dispatchers.IO) { displayName(uri) }
             try {
-                val name = withContext(Dispatchers.IO) { displayName(uri) }
                 // A load can be cancelled (another file opened meanwhile). Let the open finish
                 // regardless, so its document is never dropped unclosed, then close it here.
-                val doc = withContext(NonCancellable) { PdfDoc.open(getApplication(), uri) }
+                val doc = withContext(NonCancellable) { PdfDoc.open(getApplication(), uri, password) }
                 if (!isActive) {
                     doc.close()
                     return@launch
@@ -79,6 +81,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 doc.loadSizesFrom(start.page)
                 screen = Screen.Reader(doc, uri, name, start, external)
             } catch (e: PdfOpenException) {
+                if (e.reason == PdfOpenException.Reason.Protected && PdfDoc.canOpenProtected) {
+                    screen = Screen.Password(uri, name, external, wrong = password != null)
+                    return@launch
+                }
                 screen = Screen.Home
                 error = when (e.reason) {
                     PdfOpenException.Reason.NoAccess -> R.string.error_access
@@ -87,6 +93,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+    }
+
+    fun cancelPassword() {
+        if (screen is Screen.Password) screen = Screen.Home
     }
 
     fun closeDocument() {

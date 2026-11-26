@@ -60,15 +60,25 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
             )
         }
 
-        else -> HomeScreen(
-            recents = vm.recents,
-            loading = screen is Screen.Loading,
-            error = vm.error,
-            onErrorShown = vm::clearError,
-            onOpenPicker = { picker.launch(arrayOf("application/pdf")) },
-            onOpenRecent = { vm.open(it) },
-            onRemoveRecent = vm::removeRecent,
-        )
+        else -> {
+            HomeScreen(
+                recents = vm.recents,
+                loading = screen is Screen.Loading,
+                error = vm.error,
+                onErrorShown = vm::clearError,
+                onOpenPicker = { picker.launch(arrayOf("application/pdf")) },
+                onOpenRecent = { vm.open(it) },
+                onRemoveRecent = vm::removeRecent,
+            )
+            if (screen is Screen.Password) key(screen) {
+                PasswordDialog(
+                    name = screen.name,
+                    wrong = screen.wrong,
+                    onOpen = { vm.open(screen.uri, screen.external, it) },
+                    onCancel = { if (screen.external) onExit() else vm.cancelPassword() },
+                )
+            }
+        }
     }
 }
 

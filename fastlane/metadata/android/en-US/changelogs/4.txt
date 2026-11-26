@@ -1,0 +1,1 @@
+Opens password-protected PDFs (Android 15+). The password is used only to open the file and is never stored.

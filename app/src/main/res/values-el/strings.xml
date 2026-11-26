@@ -11,7 +11,7 @@
     <string name="go">Μετάβαση</string>
     <string name="cancel">Άκυρο</string>
     <string name="error_open">Δεν ήταν δυνατό το άνοιγμα. Ίσως δεν είναι έγκυρο αρχείο PDF.</string>
-    <string name="error_protected">Το PDF προστατεύεται με κωδικό και δεν μπορεί να ανοίξει.</string>
+    <string name="error_protected">Το PDF προστατεύεται με κωδικό. Για να ανοίξει χρειάζεται Android 15 ή νεότερο.</string>
     <string name="error_access">Το αρχείο δεν είναι πια διαθέσιμο. Ίσως μετακινήθηκε ή διαγράφηκε.</string>
     <string name="search">Αναζήτηση</string>
     <string name="search_hint">Αναζήτηση στο έγγραφο</string>
@@ -25,4 +25,9 @@
     <string name="source_code">Πηγαίος κώδικας</string>
     <string name="close">Κλείσιμο</string>
     <string name="print">Εκτύπωση</string>
+    <string name="password_title">Απαιτείται κωδικός</string>
+    <string name="password_message">Το «%1$s» προστατεύεται με κωδικό.</string>
+    <string name="password_hint">Κωδικός</string>
+    <string name="wrong_password">Λάθος κωδικός</string>
+    <string name="open">Άνοιγμα</string>
 </resources>

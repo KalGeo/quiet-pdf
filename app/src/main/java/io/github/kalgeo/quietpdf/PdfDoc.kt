@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.models.selection.PageSelection
 import android.graphics.pdf.models.selection.SelectionBoundary
+import android.graphics.pdf.LoadParams
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
@@ -49,6 +50,8 @@ class PdfDoc private constructor(
     val fileId: String,
     /** The local copy, when the PDF arrived as a stream that cannot be read a second time. */
     val copy: File?,
+    /** Opened with a password. The password itself is not kept. */
+    val isProtected: Boolean,
 ) {
     @Volatile private var closed = false
 
@@ -179,6 +182,18 @@ class PdfDoc private constructor(
         return TextSelection(index, text, rects, selection.start.point, selection.stop.point)
     }
 
+    /**
+     * Writes the document without its password protection to [file], for the print service,
+     * which cannot open a protected PDF itself. Android 15+, like opening one.
+     */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    suspend fun writeUnprotected(file: File) = withContext(dispatcher) {
+        check(!closed) { "closed" }
+        val mode = ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or
+            ParcelFileDescriptor.MODE_TRUNCATE
+        ParcelFileDescriptor.open(file, mode).use { renderer.write(it, true) }
+    }
+
     /** Closes after any render already queued; later renders return null. */
     fun close() {
         closed = true
@@ -193,6 +208,9 @@ class PdfDoc private constructor(
         /** Text search is built into PdfRenderer from Android 15. */
         val canSearch: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
+        /** So is opening a password-protected PDF. */
+        val canOpenProtected: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
         private const val CACHE_BYTES = 64 * 1024 * 1024
 
         /** Upper bound for one rendered page bitmap (~48 MB), whatever the zoom. */
@@ -202,7 +220,11 @@ class PdfDoc private constructor(
 
         private val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
-        suspend fun open(context: Context, uri: Uri): PdfDoc = withContext(dispatcher) {
+        /**
+         * Opens [uri]. A protected PDF throws [PdfOpenException.Reason.Protected], both without a
+         * [password] and with a wrong one; [password] is used only on Android 15+.
+         */
+        suspend fun open(context: Context, uri: Uri, password: String? = null): PdfDoc = withContext(dispatcher) {
             var pfd = try {
                 context.contentResolver.openFileDescriptor(uri, "r")
             } catch (e: Exception) {
@@ -229,8 +251,13 @@ class PdfDoc private constructor(
             // Before the renderer takes over the descriptor.
             val fileId = fingerprint(pfd) ?: "uri:$uri"
 
+            val withPassword = password != null && canOpenProtected
             val renderer = try {
-                PdfRenderer(pfd)
+                if (withPassword && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    PdfRenderer(pfd, LoadParams.Builder().setPassword(password).build())
+                } else {
+                    PdfRenderer(pfd)
+                }
             } catch (e: SecurityException) {
                 pfd.close()
                 throw PdfOpenException(PdfOpenException.Reason.Protected)
@@ -242,7 +269,7 @@ class PdfDoc private constructor(
             try {
                 if (renderer.pageCount == 0) throw PdfOpenException(PdfOpenException.Reason.Invalid)
                 val first = renderer.openPage(0).use { IntSize(it.width.coerceAtLeast(1), it.height.coerceAtLeast(1)) }
-                PdfDoc(renderer, renderer.pageCount, first, fileId, copy)
+                PdfDoc(renderer, renderer.pageCount, first, fileId, copy, withPassword)
             } catch (e: Exception) {
                 renderer.close()
                 throw e as? PdfOpenException ?: PdfOpenException(PdfOpenException.Reason.Invalid)
