@@ -1,1 +1,1 @@
-Opens password-protected PDFs (Android 15+). The password is used only to open the file and is never stored.
+Opens password-protected PDFs (Android 15+). The password is used only to open the file and is never stored. Scrolling when zoomed in now stays straight: a pan moves only up-down or only sideways, so the column you read stays centred.

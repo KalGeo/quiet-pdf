@@ -224,6 +224,11 @@ class ZoomState(val list: LazyListState) {
 
 /**
  * One-finger pan with fling, two-finger pinch zoom, double tap to zoom in/out.
+ *
+ * A one-finger pan is locked to one axis, chosen by the direction it starts in: mostly
+ * vertical moves (and flings) only up and down, mostly horizontal only sideways. A finger never
+ * moves perfectly straight, and when zoomed in, the sideways drift of a downward scroll would
+ * otherwise slide the column being read off centre. A pinch stays free.
  * [onTap] is a single tap; [onMove] fires once per gesture when a pan or pinch starts;
  * [onLongPress] gets the pressed point.
  */
@@ -255,13 +260,18 @@ fun Modifier.zoomGestures(
             var pointers = 0
             var multiTouch = false
             var pastSlop = false
+            /** null: free (a pinch); otherwise whether this pan moves only vertically. */
+            var vertical: Boolean? = null
             var panSoFar = Offset.Zero
             var zoomSoFar = 1f
             while (true) {
                 val event = awaitPointerEvent()
                 val pressed = event.changes.count { it.pressed }
                 if (pressed == 0) break
-                if (pressed > 1) multiTouch = true
+                if (pressed > 1) {
+                    multiTouch = true
+                    vertical = null
+                }
                 if (pressed != pointers) {
                     // The centroid jumps when fingers are added or lifted: restart velocity tracking.
                     tracker.resetTracking()
@@ -274,18 +284,26 @@ fun Modifier.zoomGestures(
                     panSoFar += pan
                     val zoomMotion = abs(1f - zoomSoFar) * event.calculateCentroidSize(useCurrent = false)
                     pastSlop = zoomMotion > slop || panSoFar.getDistance() > slop
-                    if (pastSlop) onMove()
+                    if (pastSlop) {
+                        if (!multiTouch) vertical = abs(panSoFar.y) >= abs(panSoFar.x)
+                        onMove()
+                    }
                 }
                 if (pastSlop) {
                     if (zoomChange != 1f) zoom.zoomBy(zoomChange, event.calculateCentroid(useCurrent = false))
-                    zoom.moveX(pan.x)
-                    zoom.moveY(pan.y)
+                    if (vertical != true) zoom.moveX(pan.x)
+                    if (vertical != false) zoom.moveY(pan.y)
                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
                 tracker.addPosition(event.changes.first().uptimeMillis, event.calculateCentroid(useCurrent = true))
             }
             if (pastSlop && !multiTouch) {
-                val velocity = tracker.calculateVelocity(Velocity(maxVelocity, maxVelocity))
+                val v = tracker.calculateVelocity(Velocity(maxVelocity, maxVelocity))
+                val velocity = when (vertical) {
+                    true -> Velocity(0f, v.y)
+                    false -> Velocity(v.x, 0f)
+                    null -> v
+                }
                 zoom.launch(scope) { zoom.fling(velocity, decay) }
             }
         }

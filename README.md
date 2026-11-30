@@ -22,6 +22,7 @@ manager to install apps.
 ## Features
 
 - Continuous vertical scrolling with pinch and double-tap zoom; pages are re-rendered sharper when you zoom in
+- Scrolling stays on one axis (up-down or sideways), so a zoomed-in column stays centred
 - Full-screen reading: the bars hide as soon as you scroll and come back with a tap
 - Text search with highlighted results (Android 15 and newer)
 - Night mode
