@@ -1,0 +1,1 @@
+If Android closes the app in the background to free memory, the PDF you were reading opens again where you left it when you come back, instead of the start screen.

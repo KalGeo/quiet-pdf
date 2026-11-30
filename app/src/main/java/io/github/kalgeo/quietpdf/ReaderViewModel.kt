@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,12 +35,24 @@ sealed interface Screen {
     ) : Screen
 }
 
-class ReaderViewModel(app: Application) : AndroidViewModel(app) {
+class ReaderViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val store = Store(app)
     private val resolver get() = getApplication<Application>().contentResolver
 
-    var screen: Screen by mutableStateOf(Screen.Home)
-        private set
+    private var current: Screen by mutableStateOf(Screen.Home)
+    var screen: Screen
+        get() = current
+        private set(value) {
+            current = value
+            // Android may stop the app in the background to free memory. The open document is
+            // remembered across that, so coming back opens it again instead of the home screen.
+            when (value) {
+                is Screen.Reader -> keepOpen(value.uri, value.external)
+                is Screen.Password -> keepOpen(value.uri, value.external)
+                Screen.Home -> saved.remove<Uri>(KEY_URI)
+                Screen.Loading -> {}
+            }
+        }
     var recents by mutableStateOf(store.recents())
         private set
     var nightMode by mutableStateOf(store.nightMode)
@@ -50,7 +63,19 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     private var loadJob: Job? = null
 
-    fun open(uri: Uri, external: Boolean = false, password: String? = null) {
+    init {
+        // Back after Android stopped the app: reopen what was open (at the saved position; a
+        // protected PDF asks for its password again, since that is never kept).
+        saved.get<Uri>(KEY_URI)?.let { open(it, saved[KEY_EXTERNAL] ?: false, restoring = true) }
+    }
+
+    private fun keepOpen(uri: Uri, external: Boolean) {
+        saved[KEY_URI] = uri
+        saved[KEY_EXTERNAL] = external
+    }
+
+    /** [restoring]: reopening after the app was stopped; if that fails, go home quietly. */
+    fun open(uri: Uri, external: Boolean = false, password: String? = null, restoring: Boolean = false) {
         if ((screen as? Screen.Reader)?.uri == uri) return
         closeDocument()
         screen = Screen.Loading
@@ -86,7 +111,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 screen = Screen.Home
-                error = when (e.reason) {
+                if (!restoring) error = when (e.reason) {
                     PdfOpenException.Reason.NoAccess -> R.string.error_access
                     PdfOpenException.Reason.Protected -> R.string.error_protected
                     PdfOpenException.Reason.Invalid -> R.string.error_open
@@ -143,5 +168,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             // Fall through to the URI's last segment.
         }
         return uri.lastPathSegment?.substringAfterLast('/') ?: "PDF"
+    }
+
+    private companion object {
+        const val KEY_URI = "open_uri"
+        const val KEY_EXTERNAL = "open_external"
     }
 }
