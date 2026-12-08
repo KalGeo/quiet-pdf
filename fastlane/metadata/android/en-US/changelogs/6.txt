@@ -1,0 +1,2 @@
+• PDFs that left letters out now show them: some documents, such as Greek gov.gr certificates, use fonts they do not include, so Greek, Cyrillic and letters like ś or ș came out blank.
+• Make Quiet PDF the app that opens your PDFs, with one button on the start screen or in ⓘ.
