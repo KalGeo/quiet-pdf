@@ -30,4 +30,12 @@
     <string name="password_hint">Κωδικός</string>
     <string name="wrong_password">Λάθος κωδικός</string>
     <string name="open">Άνοιγμα</string>
+    <string name="default_card_title">Άνοιγε τα PDF πάντα εδώ</string>
+    <string name="default_card_text">Με δύο πατήματα, τα PDF από email, Viber ή τα Αρχεία θα ανοίγουν κατευθείαν στο Quiet PDF.</string>
+    <string name="set_default">Ορισμός ως προεπιλογή</string>
+    <string name="not_default">Τα PDF δεν ανοίγουν ακόμα αυτόματα στο Quiet PDF.</string>
+    <string name="clear_defaults_hint">Διάγραψε τις προεπιλογές αυτής της εφαρμογής («Άνοιγμα από προεπιλογή») και γύρνα πίσω στο Quiet PDF.</string>
+    <string name="sample_text">Δοκιμαστική σελίδα του Quiet PDF, για την επιλογή της εφαρμογής που ανοίγει τα PDF. Μπορείς να την κλείσεις.</string>
+    <string name="default_done">Έτοιμο! Τα PDF θα ανοίγουν πλέον στο Quiet PDF.</string>
+    <string name="default_once">Για να ανοίγουν πάντα εδώ, διάλεξε «Πάντα».</string>
 </resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one-page PDF that brings up Android's "Open with" dialog (see DefaultApp). -->
+<paths>
+    <cache-path name="sample" path="sample/" />
+</paths>

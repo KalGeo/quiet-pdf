@@ -27,6 +27,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("night", false)
         set(value) = prefs.edit { putBoolean("night", value) }
 
+    /** The "open PDFs here" card was closed with its ✕: it does not come back. */
+    var defaultCardDismissed: Boolean
+        get() = prefs.getBoolean("default_card_dismissed", false)
+        set(value) = prefs.edit { putBoolean("default_card_dismissed", value) }
+
     fun position(fileId: String): Position? = positions[fileId]
 
     fun savePosition(fileId: String, position: Position) {

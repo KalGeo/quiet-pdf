@@ -57,6 +57,8 @@ class ReaderViewModel(app: Application, private val saved: SavedStateHandle) : A
         private set
     var nightMode by mutableStateOf(store.nightMode)
         private set
+    var defaultCardDismissed by mutableStateOf(store.defaultCardDismissed)
+        private set
     /** String resource of an error to show once, or null. */
     var error by mutableStateOf<Int?>(null)
         private set
@@ -135,6 +137,11 @@ class ReaderViewModel(app: Application, private val saved: SavedStateHandle) : A
     fun toggleNightMode() {
         nightMode = !nightMode
         store.nightMode = nightMode
+    }
+
+    fun dismissDefaultCard() {
+        defaultCardDismissed = true
+        store.defaultCardDismissed = true
     }
 
     fun removeRecent(uri: Uri) {

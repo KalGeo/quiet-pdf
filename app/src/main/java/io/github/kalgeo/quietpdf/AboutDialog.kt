@@ -6,9 +6,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +30,7 @@ private const val PRIVACY_URL = "https://github.com/KalGeo/quiet-pdf/blob/main/P
  * the browser; the app itself has no internet access.
  */
 @Composable
-fun AboutDialog(onDismiss: () -> Unit) {
+fun AboutDialog(isDefault: Boolean, onMakeDefault: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
@@ -50,6 +54,21 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 12.dp),
                 )
+                if (!isDefault) {
+                    // Stays here for good, also after the card on the home screen is closed.
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(stringResource(R.string.not_default), style = MaterialTheme.typography.bodyMedium)
+                            Button(onClick = onMakeDefault, modifier = Modifier.padding(top = 8.dp)) {
+                                Text(stringResource(R.string.set_default))
+                            }
+                        }
+                    }
+                }
                 TextButton(onClick = { open(PRIVACY_URL) }, modifier = Modifier.padding(top = 8.dp)) {
                     Text(stringResource(R.string.privacy_policy))
                 }

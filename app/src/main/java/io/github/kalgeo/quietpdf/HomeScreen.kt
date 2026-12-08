@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +22,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -57,10 +62,23 @@ fun HomeScreen(
     onOpenPicker: () -> Unit,
     onOpenRecent: (Uri) -> Unit,
     onRemoveRecent: (Uri) -> Unit,
+    isDefault: Boolean,
+    showDefaultCard: Boolean,
+    onMakeDefault: () -> Unit,
+    onDismissDefaultCard: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+    if (showAbout) {
+        AboutDialog(
+            isDefault = isDefault,
+            onMakeDefault = {
+                showAbout = false
+                onMakeDefault()
+            },
+            onDismiss = { showAbout = false },
+        )
+    }
     val message = error?.let { stringResource(it) }
     LaunchedEffect(message) {
         if (message != null) {
@@ -96,23 +114,26 @@ fun HomeScreen(
                 CircularProgressIndicator()
             }
 
-            recents.isEmpty() -> Column(
-                Modifier.padding(padding).fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    Icons.Outlined.PictureAsPdf,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(72.dp),
-                )
-                Text(
-                    stringResource(R.string.empty_hint),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
+            recents.isEmpty() -> Column(Modifier.padding(padding).fillMaxSize()) {
+                if (showDefaultCard) DefaultCard(onMakeDefault, onDismissDefaultCard)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        Icons.Outlined.PictureAsPdf,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(72.dp),
+                    )
+                    Text(
+                        stringResource(R.string.empty_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                }
             }
 
             else -> {
@@ -125,6 +146,9 @@ fun HomeScreen(
                         bottom = padding.calculateBottomPadding() + 88.dp, // room for the button
                     ),
                 ) {
+                    if (showDefaultCard) {
+                        item(key = "default") { DefaultCard(onMakeDefault, onDismissDefaultCard) }
+                    }
                     item {
                         Text(
                             stringResource(R.string.recent),
@@ -146,6 +170,36 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Offers to make Quiet PDF the app that opens PDFs. Shown above the list while it is not;
+ * the ✕ hides it for good (the same offer stays in About).
+ */
+@Composable
+private fun DefaultCard(onMakeDefault: () -> Unit, onDismiss: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp)) {
+            Icon(Icons.Outlined.PictureAsPdf, null, modifier = Modifier.padding(top = 2.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stringResource(R.string.default_card_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.default_card_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Button(onClick = onMakeDefault, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(R.string.set_default))
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, stringResource(R.string.close))
             }
         }
     }
