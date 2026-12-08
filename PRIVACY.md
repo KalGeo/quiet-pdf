@@ -28,7 +28,10 @@ When another app shares a PDF as a stream instead of a file, a temporary copy is
 app's cache so it can be displayed. When you print a password-protected PDF, a copy without
 the password is kept in the app's cache only until printing ends, because the print service
 cannot open a protected file. A one-page PDF the app makes itself (to bring up Android's
-"Open with" dialog when you set Quiet PDF as the default) is kept there too.
+"Open with" dialog when you set Quiet PDF as the default) is kept there too. When a PDF
+names fonts it does not include (so that, for example, Greek letters would not show), the app
+displays a copy with those fonts added, kept in its cache only while that PDF is open; your
+file itself is never changed.
 
 None of this leaves your device, and it is excluded from cloud backup. It is deleted when
 you clear the app's data or uninstall the app. You can remove individual files from the

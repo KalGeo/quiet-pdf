@@ -81,3 +81,8 @@ the GNU General Public License version 3 as published by the Free Software Found
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See [LICENSE](LICENSE) for the full text.
+
+The fonts in `app/src/main/assets/fonts`, added to PDFs that name fonts they do not include,
+are subsets of the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
+under the SIL Open Font License 1.1 (see [OFL.txt](app/src/main/assets/fonts/OFL.txt)).
+`tools/make_fonts.py` makes them.

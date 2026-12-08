@@ -48,7 +48,10 @@ class PdfDoc private constructor(
     firstPageSize: IntSize,
     /** Identifies this file by its content, so it is recognised however it was opened. */
     val fileId: String,
-    /** The local copy, when the PDF arrived as a stream that cannot be read a second time. */
+    /**
+     * The local copy, when the PDF arrived as a stream that cannot be read a second time, or
+     * when fonts were added to it ([FontFix]). Printing uses it too.
+     */
     val copy: File?,
     /** Opened with a password. The password itself is not kept. */
     val isProtected: Boolean,
@@ -201,6 +204,8 @@ class PdfDoc private constructor(
         dispatcher.executor.execute {
             cache.evictAll()
             renderer.close() // also closes the file descriptor it owns
+            // A copy made only to add fonts is not kept once the document is closed.
+            if (copy?.name == FONTS_COPY) copy.delete()
         }
     }
 
@@ -217,6 +222,8 @@ class PdfDoc private constructor(
         private const val MAX_PAGE_PIXELS = 12_000_000f
 
         private const val FINGERPRINT_CHUNK = 16 * 1024
+
+        private const val FONTS_COPY = "with-fonts.pdf"
 
         private val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
@@ -251,8 +258,28 @@ class PdfDoc private constructor(
             // Before the renderer takes over the descriptor.
             val fileId = fingerprint(pfd) ?: "uri:$uri"
 
+            // A PDF that names fonts it does not include is shown from a copy that includes
+            // them (see FontFix), unless that copy fails to open.
+            val withFonts = File(context.cacheDir, FONTS_COPY)
+            val fixed = if (password == null && FontFix.fix(context, pfd, withFonts)) {
+                val fixedPfd = ParcelFileDescriptor.open(withFonts, ParcelFileDescriptor.MODE_READ_ONLY)
+                try {
+                    PdfRenderer(fixedPfd).let { if (it.pageCount > 0) it else null.also { _ -> it.close() } }
+                } catch (e: Exception) {
+                    fixedPfd.close()
+                    null
+                }
+            } else null
+            if (fixed != null) {
+                pfd.close()
+                copy?.delete()
+                copy = withFonts
+            } else {
+                withFonts.delete()
+            }
+
             val withPassword = password != null && canOpenProtected
-            val renderer = try {
+            val renderer = fixed ?: try {
                 if (withPassword && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     PdfRenderer(pfd, LoadParams.Builder().setPassword(password).build())
                 } else {
