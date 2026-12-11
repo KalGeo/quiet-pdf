@@ -25,6 +25,8 @@
     <string name="source_code">Πηγαίος κώδικας</string>
     <string name="close">Κλείσιμο</string>
     <string name="print">Εκτύπωση</string>
+    <string name="share">Κοινοποίηση</string>
+    <string name="share_failed">Δεν ήταν δυνατή η κοινοποίηση του PDF.</string>
     <string name="password_title">Απαιτείται κωδικός</string>
     <string name="password_message">Το «%1$s» προστατεύεται με κωδικό.</string>
     <string name="password_hint">Κωδικός</string>

@@ -31,7 +31,8 @@ cannot open a protected file. A one-page PDF the app makes itself (to bring up A
 "Open with" dialog when you set Quiet PDF as the default) is kept there too. When a PDF
 names fonts it does not include (so that, for example, Greek letters would not show), the app
 displays a copy with those fonts added, kept in its cache only while that PDF is open; your
-file itself is never changed.
+file itself is never changed. When you share a PDF, a copy of it is kept in the cache for the
+app you send it with to read, until you share the next one.
 
 None of this leaves your device, and it is excluded from cloud backup. It is deleted when
 you clear the app's data or uninstall the app. You can remove individual files from the

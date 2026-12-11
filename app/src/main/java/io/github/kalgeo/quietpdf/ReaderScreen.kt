@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -245,13 +246,24 @@ fun ReaderScreen(
                 onPrevious = { search.step(-1, scope, reveal) },
                 onNext = { search.step(1, scope, reveal) },
             ) else TopAppBar(
-                title = { Text(reader.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // Smaller than the default, so more of a long name fits beside four buttons.
+                title = {
+                    Text(
+                        reader.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
+                    IconButton(onClick = { scope.launch { sharePdf(context, doc, reader.uri, reader.name) } }) {
+                        Icon(Icons.Outlined.Share, stringResource(R.string.share))
+                    }
                     IconButton(onClick = { printPdf(context, doc, reader.uri, reader.name) }) {
                         Icon(Icons.Outlined.Print, stringResource(R.string.print))
                     }

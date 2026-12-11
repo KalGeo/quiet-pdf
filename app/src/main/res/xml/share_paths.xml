@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The copy of the open PDF handed to the app picked in the share sheet (see Share.kt). -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

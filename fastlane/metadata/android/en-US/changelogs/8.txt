@@ -1,3 +1,3 @@
-• Search, text selection and password-protected PDFs now also work on Android 12, 13 and 14, on phones with a recent Google Play system update (before, only on Android 15 and newer).
-• Without that update, a protected PDF now says what it needs.
+• Share a PDF from the top bar (Viber, Gmail, Bluetooth…), under its own name.
+• Search, text selection and password PDFs now also work on Android 12–14, with a recent Google Play system update.
 • Fixed a rare crash when the password or search box opened.

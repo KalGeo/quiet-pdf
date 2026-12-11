@@ -29,6 +29,7 @@ manager to install apps.
 - Select and copy text: long-press a word, drag the handles (same as search)
 - Password-protected PDFs (same as search); the password is never stored
 - Printing, through Android's own print dialog (printers or Save as PDF)
+- Sharing, through Android's share sheet (Viber, Gmail, Bluetooth…), under the file's own name
 - Go to page, by number or with a slider
 - Remembers exactly where you stopped in each file, however you open it next time
 - Recent files list

@@ -124,6 +124,9 @@ class PdfDoc private constructor(
     /** Opened with a password. The password itself is not kept. */
     val isProtected: Boolean,
 ) {
+    /** The copy of a PDF that arrived as a stream: its exact bytes, unlike a [FontFix] copy. */
+    val streamCopy: File? get() = copy?.takeIf { it.name == STREAM_COPY }
+
     @Volatile private var closed = false
 
     /*
@@ -357,6 +360,8 @@ class PdfDoc private constructor(
 
         private const val FONTS_COPY = "with-fonts.pdf"
 
+        private const val STREAM_COPY = "shared.pdf"
+
         private val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
         /**
@@ -375,7 +380,7 @@ class PdfDoc private constructor(
             var copy: File? = null
             if (pfd.statSize < 0) {
                 pfd.close()
-                val file = File(context.cacheDir, "shared.pdf")
+                val file = File(context.cacheDir, STREAM_COPY)
                 try {
                     context.contentResolver.openInputStream(uri)!!.use { input ->
                         file.outputStream().use { input.copyTo(it) }
