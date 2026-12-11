@@ -24,10 +24,10 @@ manager to install apps.
 - Continuous vertical scrolling with pinch and double-tap zoom; pages are re-rendered sharper when you zoom in
 - Scrolling stays on one axis (up-down or sideways), so a zoomed-in column stays centred
 - Full-screen reading: the bars hide as soon as you scroll and come back with a tap
-- Text search with highlighted results (Android 15 and newer)
+- Text search with highlighted results (Android 15, or 12–14 with a recent Google Play system update)
 - Night mode
-- Select and copy text: long-press a word, drag the handles (Android 15+)
-- Password-protected PDFs (Android 15+); the password is never stored
+- Select and copy text: long-press a word, drag the handles (same as search)
+- Password-protected PDFs (same as search); the password is never stored
 - Printing, through Android's own print dialog (printers or Save as PDF)
 - Go to page, by number or with a slider
 - Remembers exactly where you stopped in each file, however you open it next time
@@ -39,9 +39,11 @@ Not supported: annotations, form filling.
 
 ## Requirements
 
-Android 8.0 (API 26) or newer. Text search needs Android 15 (API 35) or newer, because it
-uses the search built into the platform PDF renderer; on older versions the search button
-is hidden and everything else works.
+Android 8.0 (API 26) or newer. Text search, selecting text and password-protected PDFs use
+what the platform PDF renderer offers: from Android 15 (API 35), and on Android 12 to 14
+once Google Play system updates have brought the PDF module to S extensions 13
+(`PdfRendererPreV`). Without it the search button is hidden, a protected PDF says what it
+needs, and everything else works.
 
 ## Privacy
 

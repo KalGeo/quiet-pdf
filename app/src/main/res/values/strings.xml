@@ -13,7 +13,7 @@
     <string name="go">Go</string>
     <string name="cancel">Cancel</string>
     <string name="error_open">Couldn\'t open this file. It may not be a valid PDF.</string>
-    <string name="error_protected">This PDF is password-protected. Opening it needs Android 15 or newer.</string>
+    <string name="error_protected">This PDF is password-protected. Opening it needs Android 15, or Android 12 to 14 with the latest Google Play system update (Settings → Security).</string>
     <string name="error_access">The file is no longer available. It may have been moved or deleted.</string>
     <string name="search">Search</string>
     <string name="search_hint">Search in document</string>

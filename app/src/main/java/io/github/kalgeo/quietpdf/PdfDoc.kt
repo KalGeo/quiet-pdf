@@ -2,21 +2,26 @@
 
 package io.github.kalgeo.quietpdf
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.pdf.models.selection.PageSelection
 import android.graphics.pdf.models.selection.SelectionBoundary
 import android.graphics.pdf.LoadParams
 import android.graphics.pdf.PdfRenderer
+import android.graphics.pdf.PdfRendererPreV
+import android.graphics.pdf.RenderParams
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.ext.SdkExtensions
 import android.system.Os
 import android.util.LruCache
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.mutableStateOf
-import androidx.annotation.RequiresApi
+import androidx.annotation.RequiresExtension
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -37,13 +42,72 @@ class PdfOpenException(val reason: Reason) : Exception(reason.name) {
 }
 
 /**
- * An open PDF, rendered with the platform [PdfRenderer].
+ * The platform's PDF renderer. From Android 15 that is [PdfRenderer], which can also search,
+ * select text and open password-protected files. On Android 12 to 14 the same renderer, with
+ * the same abilities, comes with Google Play system updates (S extensions 13) as
+ * [PdfRendererPreV]; it is used there when the phone has it. Otherwise [PdfRenderer] only
+ * renders. (A user on a phone he thought was Android 15 found no search, 2026-12-11.)
+ */
+private interface Engine : AutoCloseable {
+    val pageCount: Int
+    fun openPage(index: Int): EnginePage
+    /** Needs [PdfDoc.hasText]. */
+    fun writeUnprotected(fd: ParcelFileDescriptor)
+}
+
+private interface EnginePage : AutoCloseable {
+    val width: Int
+    val height: Int
+    fun render(bitmap: Bitmap)
+    /** Needs [PdfDoc.hasText]: each match's rectangles. */
+    fun search(query: String): List<List<RectF>>
+    /** Needs [PdfDoc.hasText]. */
+    fun select(start: SelectionBoundary, stop: SelectionBoundary): PageSelection?
+}
+
+/** Its text methods are called only from Android 15 ([PdfDoc.hasText] on this engine). */
+@SuppressLint("NewApi")
+private class PlatformEngine(private val r: PdfRenderer) : Engine {
+    override val pageCount get() = r.pageCount
+    override fun openPage(index: Int): EnginePage = r.openPage(index).let { p ->
+        object : EnginePage {
+            override val width get() = p.width
+            override val height get() = p.height
+            override fun render(bitmap: Bitmap) = p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            override fun search(query: String) = p.searchText(query).map { it.bounds }
+            override fun select(start: SelectionBoundary, stop: SelectionBoundary) = p.selectContent(start, stop)
+            override fun close() = p.close()
+        }
+    }
+    override fun writeUnprotected(fd: ParcelFileDescriptor) = r.write(fd, true)
+    override fun close() = r.close()
+}
+
+@RequiresExtension(extension = Build.VERSION_CODES.S, version = 13)
+private class PreVEngine(private val r: PdfRendererPreV) : Engine {
+    override val pageCount get() = r.pageCount
+    override fun openPage(index: Int): EnginePage = r.openPage(index).let { p ->
+        object : EnginePage {
+            override val width get() = p.width
+            override val height get() = p.height
+            override fun render(bitmap: Bitmap) = p.render(bitmap, null, null, RenderParams.Builder(RenderParams.RENDER_MODE_FOR_DISPLAY).build())
+            override fun search(query: String) = p.searchText(query).map { it.bounds }
+            override fun select(start: SelectionBoundary, stop: SelectionBoundary) = p.selectContent(start, stop)
+            override fun close() = p.close()
+        }
+    }
+    override fun writeUnprotected(fd: ParcelFileDescriptor) = r.write(fd, true)
+    override fun close() = r.close()
+}
+
+/**
+ * An open PDF, rendered with the platform's renderer ([Engine]).
  *
  * PdfRenderer is not thread-safe and allows only one open page at a time, so every call into it
  * (open, render, close) runs on one shared single-thread dispatcher.
  */
 class PdfDoc private constructor(
-    private val renderer: PdfRenderer,
+    private val renderer: Engine,
     val pageCount: Int,
     firstPageSize: IntSize,
     /** Identifies this file by its content, so it is recognised however it was opened. */
@@ -102,7 +166,7 @@ class PdfDoc private constructor(
      * Opens page [index] and records its size; null if the page cannot be read. Only on
      * [dispatcher], and never after [close].
      */
-    private fun openPage(index: Int): PdfRenderer.Page? {
+    private fun openPage(index: Int): EnginePage? {
         val page = try {
             renderer.openPage(index)
         } catch (e: Exception) {
@@ -139,7 +203,7 @@ class PdfDoc private constructor(
                 val h = (w * aspect).roundToInt().coerceAtLeast(1)
                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bitmap.eraseColor(Color.WHITE) // PDF pages are transparent where nothing is drawn
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                page.render(bitmap)
                 cache.put(key, bitmap)
                 bitmap
             }
@@ -148,12 +212,12 @@ class PdfDoc private constructor(
         }
     }
 
-    /** Finds [query] on page [index]. Needs Android 15+ ([canSearch]); returns nothing before. */
+    /** Finds [query] on page [index]. Needs [canSearch]; returns nothing without. */
     suspend fun search(index: Int, query: String): List<SearchMatch> = withContext(dispatcher) {
-        if (closed || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@withContext emptyList()
+        if (closed || !hasText) return@withContext emptyList()
         try {
             (openPage(index) ?: return@withContext emptyList()).use { page ->
-                page.searchText(query).map { SearchMatch(index, it.bounds) }
+                page.search(query).map { SearchMatch(index, it) }
             }
         } catch (e: Exception) {
             emptyList()
@@ -162,13 +226,13 @@ class PdfDoc private constructor(
 
     /**
      * Selects the text on page [index] from [start] to [stop] (PDF points, top-left origin).
-     * When both are the same point, the word under it is selected. Android 15+ only.
+     * When both are the same point, the word under it is selected. Needs [canSearch].
      */
     suspend fun selectText(index: Int, start: SelectionBoundary, stop: SelectionBoundary): TextSelection? = withContext(dispatcher) {
-        if (closed || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@withContext null
+        if (closed || !hasText) return@withContext null
         try {
             (openPage(index) ?: return@withContext null).use { page ->
-                val selection = page.selectContent(start, stop) ?: return@use null
+                val selection = page.select(start, stop) ?: return@use null
                 textSelection(index, selection)
             }
         } catch (e: Exception) {
@@ -176,7 +240,7 @@ class PdfDoc private constructor(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @SuppressLint("NewApi") // only with hasText
     private fun textSelection(index: Int, selection: PageSelection): TextSelection? {
         val contents = selection.selectedTextContents
         val text = contents.joinToString("\n") { it.text }.trim()
@@ -187,14 +251,14 @@ class PdfDoc private constructor(
 
     /**
      * Writes the document without its password protection to [file], for the print service,
-     * which cannot open a protected PDF itself. Android 15+, like opening one.
+     * which cannot open a protected PDF itself. Only for a document opened with a password,
+     * which needs [canOpenProtected].
      */
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     suspend fun writeUnprotected(file: File) = withContext(dispatcher) {
         check(!closed) { "closed" }
         val mode = ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or
             ParcelFileDescriptor.MODE_TRUNCATE
-        ParcelFileDescriptor.open(file, mode).use { renderer.write(it, true) }
+        ParcelFileDescriptor.open(file, mode).use { renderer.writeUnprotected(it) }
     }
 
     /** Closes after any render already queued; later renders return null. */
@@ -210,11 +274,33 @@ class PdfDoc private constructor(
     }
 
     companion object {
-        /** Text search is built into PdfRenderer from Android 15. */
-        val canSearch: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        /** On Android 12 to 14: the phone has the renderer with text, from Google Play ([Engine]). */
+        private val preV: Boolean by lazy {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
+        }
 
-        /** So is opening a password-protected PDF. */
-        val canOpenProtected: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        /** Search, text selection and passwords ([Engine]). */
+        private val hasText: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || preV
+
+        /** Text search and selection. */
+        val canSearch: Boolean get() = hasText
+
+        /** Opening a password-protected PDF. */
+        val canOpenProtected: Boolean get() = hasText
+
+        /** The renderer for [pfd], which it takes over; with [password] only when [hasText]. */
+        @SuppressLint("NewApi")
+        private fun engine(pfd: ParcelFileDescriptor, password: String?): Engine {
+            val params = password?.let { LoadParams.Builder().setPassword(it).build() }
+            return when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
+                    PlatformEngine(if (params != null) PdfRenderer(pfd, params) else PdfRenderer(pfd))
+                preV -> PreVEngine(if (params != null) PdfRendererPreV(pfd, params) else PdfRendererPreV(pfd))
+                else -> PlatformEngine(PdfRenderer(pfd))
+            }
+        }
 
         private const val CACHE_BYTES = 64 * 1024 * 1024
 
@@ -229,7 +315,7 @@ class PdfDoc private constructor(
 
         /**
          * Opens [uri]. A protected PDF throws [PdfOpenException.Reason.Protected], both without a
-         * [password] and with a wrong one; [password] is used only on Android 15+.
+         * [password] and with a wrong one; [password] is used only with [canOpenProtected].
          */
         suspend fun open(context: Context, uri: Uri, password: String? = null): PdfDoc = withContext(dispatcher) {
             var pfd = try {
@@ -264,7 +350,7 @@ class PdfDoc private constructor(
             val fixed = if (password == null && FontFix.fix(context, pfd, withFonts)) {
                 val fixedPfd = ParcelFileDescriptor.open(withFonts, ParcelFileDescriptor.MODE_READ_ONLY)
                 try {
-                    PdfRenderer(fixedPfd).let { if (it.pageCount > 0) it else null.also { _ -> it.close() } }
+                    engine(fixedPfd, null).let { if (it.pageCount > 0) it else null.also { _ -> it.close() } }
                 } catch (e: Exception) {
                     fixedPfd.close()
                     null
@@ -280,11 +366,7 @@ class PdfDoc private constructor(
 
             val withPassword = password != null && canOpenProtected
             val renderer = fixed ?: try {
-                if (withPassword && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    PdfRenderer(pfd, LoadParams.Builder().setPassword(password).build())
-                } else {
-                    PdfRenderer(pfd)
-                }
+                engine(pfd, if (withPassword) password else null)
             } catch (e: SecurityException) {
                 pfd.close()
                 throw PdfOpenException(PdfOpenException.Reason.Protected)

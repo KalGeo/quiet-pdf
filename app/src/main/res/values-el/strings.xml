@@ -11,7 +11,7 @@
     <string name="go">Μετάβαση</string>
     <string name="cancel">Άκυρο</string>
     <string name="error_open">Δεν ήταν δυνατό το άνοιγμα. Ίσως δεν είναι έγκυρο αρχείο PDF.</string>
-    <string name="error_protected">Το PDF προστατεύεται με κωδικό. Για να ανοίξει χρειάζεται Android 15 ή νεότερο.</string>
+    <string name="error_protected">Το PDF προστατεύεται με κωδικό. Για να ανοίξει χρειάζεται Android 15, ή Android 12 έως 14 με την τελευταία ενημέρωση συστήματος Google Play (Ρυθμίσεις → Ασφάλεια).</string>
     <string name="error_access">Το αρχείο δεν είναι πια διαθέσιμο. Ίσως μετακινήθηκε ή διαγράφηκε.</string>
     <string name="search">Αναζήτηση</string>
     <string name="search_hint">Αναζήτηση στο έγγραφο</string>

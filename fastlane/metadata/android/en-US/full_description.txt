@@ -9,7 +9,7 @@ There are no ads, no pop-ups, no accounts and no tracking. The app does not even
 • Night mode turns pages dark for comfortable reading in the evening
 
 <b>Finding your way</b>
-• Search for any word, with every match highlighted on the page (Android 15 and newer)
+• Search for any word, with every match highlighted on the page (Android 15, or 12–14 with a recent Google Play system update)
 • Jump to any page by number or with a slider
 • Reopens every document exactly where you stopped, however you open it next time
 • A list of your recent files on the start screen

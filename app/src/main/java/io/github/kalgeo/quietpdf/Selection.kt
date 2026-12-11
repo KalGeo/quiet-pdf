@@ -2,6 +2,7 @@
 
 package io.github.kalgeo.quietpdf
 
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -67,10 +68,13 @@ private val HandleTouchSize = 44.dp
 
 /**
  * Long press selects a word; two handles stretch the selection; the system's floating toolbar
- * offers Copy. Works on one page at a time, like the search, on Android 15+.
+ * offers Copy. Works on one page at a time, like the search, where [PdfDoc.canSearch]: a
+ * selection starts only there (ReaderScreen), so the platform's SelectionBoundary, from
+ * Android 15 or Google Play's PDF module, is made only there.
  *
  * All methods run on the main thread.
  */
+@SuppressLint("NewApi")
 @Stable
 class SelectionState(private val doc: PdfDoc, private val zoom: ZoomState) {
     var selection by mutableStateOf<TextSelection?>(null)

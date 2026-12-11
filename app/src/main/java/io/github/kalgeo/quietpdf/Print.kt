@@ -4,7 +4,6 @@ package io.github.kalgeo.quietpdf
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -34,7 +33,7 @@ fun printPdf(context: Context, doc: PdfDoc, uri: Uri, name: String) {
     // kept in the app's private cache only until printing is done.
     val unprotected = File(app.cacheDir, "print.pdf")
     val source = {
-        if (doc.isProtected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (doc.isProtected) {
             runBlocking { doc.writeUnprotected(unprotected) }
             unprotected.inputStream()
         } else {
