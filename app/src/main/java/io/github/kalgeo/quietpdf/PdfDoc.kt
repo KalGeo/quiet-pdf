@@ -50,8 +50,10 @@ class PdfOpenException(val reason: Reason) : Exception(reason.name) {
  */
 private interface Engine : AutoCloseable {
     val pageCount: Int
+    /** Whether this engine can search, select text and open protected PDFs. */
+    val hasText: Boolean
     fun openPage(index: Int): EnginePage
-    /** Needs [PdfDoc.hasText]. */
+    /** Needs [Engine.hasText]. */
     fun writeUnprotected(fd: ParcelFileDescriptor)
 }
 
@@ -59,16 +61,17 @@ private interface EnginePage : AutoCloseable {
     val width: Int
     val height: Int
     fun render(bitmap: Bitmap)
-    /** Needs [PdfDoc.hasText]: each match's rectangles. */
+    /** Needs [Engine.hasText]: each match's rectangles. */
     fun search(query: String): List<List<RectF>>
-    /** Needs [PdfDoc.hasText]. */
+    /** Needs [Engine.hasText]. */
     fun select(start: SelectionBoundary, stop: SelectionBoundary): PageSelection?
 }
 
-/** Its text methods are called only from Android 15 ([PdfDoc.hasText] on this engine). */
+/** Its text methods are called only from Android 15 ([hasText] on this engine). */
 @SuppressLint("NewApi")
 private class PlatformEngine(private val r: PdfRenderer) : Engine {
     override val pageCount get() = r.pageCount
+    override val hasText get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
     override fun openPage(index: Int): EnginePage = r.openPage(index).let { p ->
         object : EnginePage {
             override val width get() = p.width
@@ -86,6 +89,7 @@ private class PlatformEngine(private val r: PdfRenderer) : Engine {
 @RequiresExtension(extension = Build.VERSION_CODES.S, version = 13)
 private class PreVEngine(private val r: PdfRendererPreV) : Engine {
     override val pageCount get() = r.pageCount
+    override val hasText get() = true
     override fun openPage(index: Int): EnginePage = r.openPage(index).let { p ->
         object : EnginePage {
             override val width get() = p.width
@@ -212,9 +216,15 @@ class PdfDoc private constructor(
         }
     }
 
+    /**
+     * Text search and selection in this document. Usually [hasText], but not when the renderer
+     * from Google Play failed to open it and the older one took over ([engine]).
+     */
+    val canSearch: Boolean get() = renderer.hasText
+
     /** Finds [query] on page [index]. Needs [canSearch]; returns nothing without. */
     suspend fun search(index: Int, query: String): List<SearchMatch> = withContext(dispatcher) {
-        if (closed || !hasText) return@withContext emptyList()
+        if (closed || !canSearch) return@withContext emptyList()
         try {
             (openPage(index) ?: return@withContext emptyList()).use { page ->
                 page.search(query).map { SearchMatch(index, it) }
@@ -229,7 +239,7 @@ class PdfDoc private constructor(
      * When both are the same point, the word under it is selected. Needs [canSearch].
      */
     suspend fun selectText(index: Int, start: SelectionBoundary, stop: SelectionBoundary): TextSelection? = withContext(dispatcher) {
-        if (closed || !hasText) return@withContext null
+        if (closed || !canSearch) return@withContext null
         try {
             (openPage(index) ?: return@withContext null).use { page ->
                 val selection = page.select(start, stop) ?: return@use null
@@ -284,9 +294,6 @@ class PdfDoc private constructor(
         /** Search, text selection and passwords ([Engine]). */
         private val hasText: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || preV
 
-        /** Text search and selection. */
-        val canSearch: Boolean get() = hasText
-
         /** Opening a password-protected PDF. */
         val canOpenProtected: Boolean get() = hasText
 
@@ -297,9 +304,48 @@ class PdfDoc private constructor(
             return when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
                     PlatformEngine(if (params != null) PdfRenderer(pfd, params) else PdfRenderer(pfd))
-                preV -> PreVEngine(if (params != null) PdfRendererPreV(pfd, params) else PdfRendererPreV(pfd))
+                preV && params != null -> PreVEngine(PdfRendererPreV(pfd, params))
+                preV -> preVOrOlder(pfd)
                 else -> PlatformEngine(PdfRenderer(pfd))
             }
+        }
+
+        /**
+         * The renderer from Google Play if it opens [pfd] and its first page, otherwise the older
+         * platform one, without text: a PDF this app opened before 1.0.6 must still open, even if
+         * that renderer fails on some phone. A protected PDF (SecurityException) fails as before.
+         */
+        @SuppressLint("NewApi") // only when preV
+        private fun preVOrOlder(pfd: ParcelFileDescriptor): Engine {
+            val spare = pfd.dup()
+            val preV = try {
+                PreVEngine(PdfRendererPreV(pfd)).also { engine ->
+                    try {
+                        check(engine.pageCount > 0)
+                        engine.openPage(0).close()
+                    } catch (e: Exception) {
+                        engine.close()
+                        throw e
+                    }
+                }
+            } catch (e: SecurityException) {
+                spare.close()
+                throw e
+            } catch (e: Exception) {
+                try {
+                    pfd.close()
+                } catch (ignored: Exception) {
+                    // Already closed by the failed renderer.
+                }
+                return try {
+                    PlatformEngine(PdfRenderer(spare))
+                } catch (e2: Exception) {
+                    spare.close()
+                    throw e2
+                }
+            }
+            spare.close()
+            return preV
         }
 
         private const val CACHE_BYTES = 64 * 1024 * 1024

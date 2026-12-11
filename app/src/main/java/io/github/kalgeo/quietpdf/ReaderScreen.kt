@@ -202,7 +202,7 @@ fun ReaderScreen(
                         else if (!search.active) barsWanted = !barsWanted
                     },
                     onLongPress = { at ->
-                        if (PdfDoc.canSearch) selection.selectWord(scope, at) {
+                        if (doc.canSearch) selection.selectWord(scope, at) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     },
@@ -255,7 +255,7 @@ fun ReaderScreen(
                     IconButton(onClick = { printPdf(context, doc, reader.uri, reader.name) }) {
                         Icon(Icons.Outlined.Print, stringResource(R.string.print))
                     }
-                    if (PdfDoc.canSearch) {
+                    if (doc.canSearch) {
                         IconButton(onClick = search::open) {
                             Icon(Icons.Filled.Search, stringResource(R.string.search))
                         }
