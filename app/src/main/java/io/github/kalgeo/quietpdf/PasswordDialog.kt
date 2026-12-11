@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -33,7 +34,12 @@ import androidx.compose.ui.unit.dp
 fun PasswordDialog(name: String, wrong: Boolean, onOpen: (String) -> Unit, onCancel: () -> Unit) {
     var password by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // The field may not be attached yet on the first frame (a dialog composes in a window of
+    // its own): wait for a frame, and leave the focus alone rather than crash if it still is not.
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { focus.requestFocus() }
+    }
     val submit = { if (password.isNotEmpty()) onOpen(password) }
 
     AlertDialog(
